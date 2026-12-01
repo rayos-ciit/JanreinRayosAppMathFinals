@@ -73,7 +73,7 @@ public class EnhancedMeshGenerator : MonoBehaviour
         }
         else
         {
-            // No camera in the scene yet — create one so the sample still runs.
+            //no camera in the scene yet
             GameObject cameraObj = new GameObject("PlayerCamera");
             Camera cam = cameraObj.AddComponent<Camera>();
             cameraFollow = cameraObj.AddComponent<PlayerCameraFollow>();
@@ -84,7 +84,6 @@ public class EnhancedMeshGenerator : MonoBehaviour
         cameraFollow.smoothSpeed = 0.1f;
     }
 
-    // Hook this up to a button to test spawning more boxes at runtime.
     public void AddRandomBox()
     {
         world.AddRandomBox(new Vector2(minX, maxX), new Vector2(minY, maxY), constantZPosition);
