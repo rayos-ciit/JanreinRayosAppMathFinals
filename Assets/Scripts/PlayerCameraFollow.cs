@@ -1,51 +1,52 @@
 using UnityEngine;
 
-// Smoothly follows a target position on chosen axes, with an optional clamp.
-// Position is pushed in via SetPlayerPosition (called each frame by PlayerController),
-// since the player is a Matrix4x4, not a GameObject with a Transform.
 public class PlayerCameraFollow : MonoBehaviour
 {
-    [Header("Follow Target")]
-    public Vector3 offset = new Vector3(0, -5, -10);
-    [Range(0f, 1f)] public float smoothSpeed = 0.125f;
+    #region Serialized Fields
 
-    [Header("Follow Axes")]
-    public bool followX = true;
-    public bool followY = true;
-    public bool followZ = false;
+    [Header("Follow Settings")]
+    [SerializeField] private Vector3 followOffset = new Vector3(0f, 2f, -16f);
+    [SerializeField] [Range(1f, 20f)] private float followSharpness = 8f;
 
-    [Header("Bounds")]
-    public bool useConstraints = true;
-    public Vector2 xConstraint = new Vector2(-100f, 100f);
-    public Vector2 yConstraint = new Vector2(-50f, 100f);
+    #endregion
 
-    private Vector3 playerPosition;
+    #region Private Fields
+
+    private Vector3 targetPosition;
     private bool hasTarget;
 
-    public void SetPlayerPosition(Vector3 position)
+    #endregion
+
+    #region Unity Lifecycle
+
+    private void LateUpdate()
     {
-        playerPosition = position;
+        if (!hasTarget)
+        {
+            return;
+        }
+
+        Vector3 desiredPosition = targetPosition + followOffset;
+        float interpolationFactor = 1f - Mathf.Exp(-followSharpness * Time.deltaTime);
+        transform.position = Vector3.Lerp(transform.position, desiredPosition, interpolationFactor);
+    }
+
+    #endregion
+
+    #region Public Methods
+
+    public void SetTargetPosition(Vector3 newTargetPosition)
+    {
+        targetPosition = newTargetPosition;
         hasTarget = true;
     }
 
-    void LateUpdate()
+    public void SnapToTarget(Vector3 newTargetPosition)
     {
-        if (!hasTarget) return; // SetPlayerPosition hasn't run yet
-
-        Vector3 desiredPosition = transform.position;
-
-        if (followX) desiredPosition.x = playerPosition.x + offset.x;
-        if (followY) desiredPosition.y = playerPosition.y + offset.y;
-        if (followZ) desiredPosition.z = playerPosition.z + offset.z;
-
-        if (useConstraints)
-        {
-            desiredPosition.x = Mathf.Clamp(desiredPosition.x, xConstraint.x, xConstraint.y);
-            desiredPosition.y = Mathf.Clamp(desiredPosition.y, yConstraint.x, yConstraint.y);
-        }
-
-        transform.position = Vector3.Lerp(transform.position, desiredPosition, smoothSpeed);
-
-        // transform.LookAt(playerPosition); // uncomment to rotate the camera toward the player
+        targetPosition = newTargetPosition;
+        hasTarget = true;
+        transform.position = targetPosition + followOffset;
     }
+
+    #endregion
 }
