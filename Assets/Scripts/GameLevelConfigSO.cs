@@ -69,6 +69,7 @@ public class GameLevelConfigSO : ScriptableObject
 
     private void BuildDefaultCourse()
     {
+        for (int tileIndex = -2; tileIndex <= 22; tileIndex++)
         {
             float tileX = tileIndex * 6f;
             staticBoxes.Add(new BoxPlacementData
