@@ -24,26 +24,28 @@ public class CameraFrustumCuller
     public Vector3 EvaluateCulledScale(
         Vector3 boxPosition,
         Vector3 baseScale,
+        float boundingRadius,
         Vector3 cameraPosition,
         Vector3 cameraForward)
     {
         Vector3 offsetFromCamera = boxPosition - cameraPosition;
         float distance = offsetFromCamera.magnitude;
 
-        if (distance <= 0.0001f)
+        if (distance <= boundingRadius + 0.001f)
         {
             return baseScale;
         }
 
-        if (distance > maxViewDistance)
+        if (distance - boundingRadius > maxViewDistance)
         {
             return Vector3.zero;
         }
 
         Vector3 directionToBox = offsetFromCamera / distance;
         float alignmentDot = Vector3.Dot(cameraForward.normalized, directionToBox);
+        float angularPadding = Mathf.Clamp01(boundingRadius / distance);
 
-        if (alignmentDot < minDotThreshold)
+        if (alignmentDot + angularPadding < minDotThreshold)
         {
             return Vector3.zero;
         }

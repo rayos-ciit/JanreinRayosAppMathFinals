@@ -17,6 +17,10 @@ public class PlayerMotor
 
     #region Private Fields
 
+    private const float AirSteerAcceleration = 36f;
+    private const float AirBrakeDeceleration = 52f;
+    private const float AirReleaseDrag = 26f;
+
     private readonly GameLevelConfigSO config;
     private readonly WorldEntityStore entityStore;
     private readonly CollisionRegistry collisionRegistry;
@@ -27,6 +31,7 @@ public class PlayerMotor
 
     private Vector3 velocity;
     private bool isGrounded;
+    private float coyoteTimeCounter;
     private float facingDirectionX = 1f;
     private float damageCooldownTimer;
 
@@ -69,8 +74,10 @@ public class PlayerMotor
 
         UpdateTimers(deltaTime);
         ApplyAsymmetricGravity(deltaTime);
+        UpdateHorizontalVelocity(deltaTime);
         MoveHorizontally(deltaTime);
         MoveVertically(deltaTime);
+        UpdateCoyoteTimer(deltaTime);
         HandleJumpInput();
         HandleFireballInput();
         SyncTransformAndResolveTriggers();
@@ -104,27 +111,68 @@ public class PlayerMotor
         velocity.y -= activeGravity * deltaTime;
     }
 
-    private void MoveHorizontally(float deltaTime)
+    private void UpdateHorizontalVelocity(float deltaTime)
     {
         float horizontalInput = ReadHorizontalInput();
+        if (!Mathf.Approximately(horizontalInput, 0f))
+        {
+            facingDirectionX = horizontalInput > 0f ? 1f : -1f;
+        }
+
+        if (isGrounded)
+        {
+            velocity.x = horizontalInput * config.groundMoveSpeed;
+            return;
+        }
+
+        ApplyAirborneHorizontalControl(horizontalInput, deltaTime);
+    }
+
+    private void ApplyAirborneHorizontalControl(float horizontalInput, float deltaTime)
+    {
         if (Mathf.Approximately(horizontalInput, 0f))
+        {
+            velocity.x = Mathf.MoveTowards(velocity.x, 0f, AirReleaseDrag * deltaTime);
+            return;
+        }
+
+        float maxAirSpeed = config.groundMoveSpeed * config.airSpeedMultiplier;
+        bool hasHorizontalMomentum = !Mathf.Approximately(velocity.x, 0f);
+        bool isReversingDirection = hasHorizontalMomentum && Mathf.Sign(horizontalInput) != Mathf.Sign(velocity.x);
+
+        if (isReversingDirection)
+        {
+            velocity.x = Mathf.MoveTowards(velocity.x, 0f, AirBrakeDeceleration * deltaTime);
+            return;
+        }
+
+        bool isCarryingRunningMomentum = hasHorizontalMomentum && Mathf.Abs(velocity.x) > maxAirSpeed;
+        if (isCarryingRunningMomentum)
         {
             return;
         }
 
-        facingDirectionX = horizontalInput > 0f ? 1f : -1f;
-        float activeSpeed = isGrounded
-            ? config.groundMoveSpeed
-            : config.groundMoveSpeed * config.airSpeedMultiplier;
+        float targetAirSpeed = horizontalInput * maxAirSpeed;
+        float steerRate = AirSteerAcceleration * config.airSpeedMultiplier;
+        velocity.x = Mathf.MoveTowards(velocity.x, targetAirSpeed, steerRate * deltaTime);
+    }
 
-        float targetX = position.x + horizontalInput * activeSpeed * deltaTime;
+    private void MoveHorizontally(float deltaTime)
+    {
+        if (Mathf.Approximately(velocity.x, 0f))
+        {
+            return;
+        }
+
+        float targetX = position.x + velocity.x * deltaTime;
         Vector3 proposedPosition = new Vector3(targetX, position.y, position.z);
 
         if (TryFindSolidCollision(proposedPosition, out AABBBounds wall))
         {
             float halfWidth = config.playerSize.x * 0.5f;
-            float snappedX = horizontalInput > 0f ? wall.min.x - halfWidth : wall.max.x + halfWidth;
+            float snappedX = velocity.x > 0f ? wall.min.x - halfWidth : wall.max.x + halfWidth;
             position = new Vector3(snappedX, position.y, position.z);
+            velocity.x = 0f;
             return;
         }
 
@@ -157,16 +205,28 @@ public class PlayerMotor
         velocity.y = 0f;
     }
 
+    private void UpdateCoyoteTimer(float deltaTime)
+    {
+        if (isGrounded)
+        {
+            coyoteTimeCounter = config.coyoteTimeSeconds;
+            return;
+        }
+
+        coyoteTimeCounter = Mathf.Max(0f, coyoteTimeCounter - deltaTime);
+    }
+
     private void HandleJumpInput()
     {
         bool jumpPressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
-        if (!isGrounded || !jumpPressed)
+        if (coyoteTimeCounter <= 0f || !jumpPressed)
         {
             return;
         }
 
         velocity.y = config.jumpInitialVelocity;
         isGrounded = false;
+        coyoteTimeCounter = 0f;
     }
 
     private void HandleFireballInput()
@@ -190,6 +250,22 @@ public class PlayerMotor
         for (int i = 0; i < overlapBuffer.Count; i++)
         {
             ProcessOverlapEntity(overlapBuffer[i]);
+        }
+
+        CheckGoalLineCrossed();
+    }
+
+    private void CheckGoalLineCrossed()
+    {
+        if (hasWon || !collisionRegistry.TryGetFirstBoundsOfKind(BoxEntityKind.Goal, out AABBBounds goalBounds))
+        {
+            return;
+        }
+
+        float playerRightEdge = position.x + (config.playerSize.x * 0.5f);
+        if (playerRightEdge >= goalBounds.min.x)
+        {
+            hasWon = true;
         }
     }
 

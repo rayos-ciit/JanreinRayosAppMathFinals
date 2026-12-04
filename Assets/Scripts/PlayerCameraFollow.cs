@@ -5,7 +5,7 @@ public class PlayerCameraFollow : MonoBehaviour
     #region Serialized Fields
 
     [Header("Follow Settings")]
-    [SerializeField] private Vector3 followOffset = new Vector3(0f, 2f, -16f);
+    [SerializeField] private Vector3 followOffset = new Vector3(0f, 1.5f, -10.5f);
     [SerializeField] [Range(1f, 20f)] private float followSharpness = 8f;
 
     #endregion

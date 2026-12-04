@@ -91,9 +91,11 @@ public class WorldEntityStore
                 continue;
             }
 
+            float boundingRadius = record.size.magnitude * 0.5f;
             Vector3 culledScale = frustumCuller.EvaluateCulledScale(
                 record.position,
                 record.size,
+                boundingRadius,
                 cameraPosition,
                 cameraForward);
 

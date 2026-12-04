@@ -12,6 +12,8 @@ public class CollisionRegistry
 
     #region Public Methods
 
+    
+
     public int Register(BoxEntityKind kind, Vector3 center, Vector3 size)
     {
         int assignedId = nextColliderId++;
@@ -66,6 +68,22 @@ public class CollisionRegistry
                 resultsBuffer.Add(candidate);
             }
         }
+    }
+
+    public bool TryGetFirstBoundsOfKind(BoxEntityKind kind, out AABBBounds bounds)
+    {
+        foreach (KeyValuePair<int, AABBBounds> entry in collidersById)
+        {
+            AABBBounds candidate = entry.Value;
+            if (candidate.isActive && candidate.kind == kind)
+            {
+                bounds = candidate;
+                return true;
+            }
+        }
+
+        bounds = null;
+        return false;
     }
 
     #endregion

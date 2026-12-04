@@ -9,6 +9,7 @@ public class GameHudController : MonoBehaviour
     [Header("TextMeshPro HUD Elements")]
     [SerializeField] private TMP_Text hpText;
     [SerializeField] private TMP_Text timerText;
+    [SerializeField] private TMP_Text fireballText;
     [SerializeField] private TMP_Text statusText;
 
     [Header("End State Overlay")]
@@ -31,6 +32,7 @@ public class GameHudController : MonoBehaviour
     {
         UpdateHpLabel(player);
         UpdateTimerLabel(remainingTimeSeconds);
+        UpdateFireballLabel(player);
         UpdateStatusLabel(player);
     }
 
@@ -79,6 +81,18 @@ public class GameHudController : MonoBehaviour
         timerText.text = $"TIME: {minutes:00}:{seconds:00.0}";
     }
 
+    private void UpdateFireballLabel(PlayerMotor player)
+    {
+        if (fireballText == null || player == null)
+        {
+            return;
+        }
+
+        fireballText.text = player.fireballCharges > 0
+            ? $"FIREBALLS: {player.fireballCharges} [F / Click]"
+            : "FIREBALLS: 0";
+    }
+
     private void UpdateStatusLabel(PlayerMotor player)
     {
         if (statusText == null || player == null)
@@ -89,12 +103,6 @@ public class GameHudController : MonoBehaviour
         if (player.isInvincible)
         {
             statusText.text = $"INVINCIBLE: {player.remainingInvincibilitySeconds:0.0}s";
-            return;
-        }
-
-        if (player.fireballCharges > 0)
-        {
-            statusText.text = $"FIREBALL READY x{player.fireballCharges} [F / Click]";
             return;
         }
 
